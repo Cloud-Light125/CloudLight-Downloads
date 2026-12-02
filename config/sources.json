@@ -274,9 +274,9 @@
       "displayName": "CloudLight Secure Backup",
       "enabled": false,
       "selection": "latest-published",
-      "verifiedAt": "2026-11-26",
-      "evidence": "Local source, build/version files, current acceptance records and authenticated GitHub Release metadata reviewed.",
-      "releaseBlockedReason": "Latest source 0.3.11 has no verified matching public packages; earlier local packages are not silently promoted.",
+      "verifiedAt": "2026-12-02",
+      "evidence": "Manually selected existing version 0.3.13; filenames and SHA-256 checked for public distribution.",
+      "releaseBlockedReason": "Manual-only distribution of selected artifacts. Automatic source mirroring remains disabled.",
       "assetRules": [
         {
           "pattern": "^CloudLightSecureBackup-[0-9][\\w.+-]*-win-x64-setup\\.exe$",
@@ -301,14 +301,19 @@
       "displayName": "X Media Monitor",
       "enabled": false,
       "selection": "latest-published",
-      "verifiedAt": "2026-11-26",
-      "evidence": "Local source, build/version files, current acceptance records and authenticated GitHub Release metadata reviewed.",
-      "releaseBlockedReason": "No audited public binary/deployment package; source-only local recipe must not expose unpublished source or personal data.",
+      "verifiedAt": "2026-12-02",
+      "evidence": "Manually selected existing version 2026.12.01.2; filenames and SHA-256 checked for public distribution.",
+      "releaseBlockedReason": "Manual-only distribution of selected artifacts. Automatic source mirroring remains disabled.",
       "assetRules": [
         {
           "pattern": "^x-media-monitor-[0-9][\\w.+-]*-deploy\\.zip$",
           "platform": "linux",
           "arch": "unknown"
+        },
+        {
+          "pattern": "^x\\-media\\-monitor\\-2026\\.12\\.01\\.2\\.zip$",
+          "platform": "linux",
+          "arch": "x64"
         }
       ]
     },
@@ -318,9 +323,9 @@
       "displayName": "CloudLight QQ History",
       "enabled": false,
       "selection": "latest-published",
-      "verifiedAt": "2026-11-26",
-      "evidence": "Local source, build/version files, current acceptance records and authenticated GitHub Release metadata reviewed.",
-      "releaseBlockedReason": "rc.58 is a private prerelease, unsigned; full frontend contract failure and public package license review remain.",
+      "verifiedAt": "2026-12-02",
+      "evidence": "Manually selected existing version 1.0.1-rc.59; filenames and SHA-256 checked for public distribution.",
+      "releaseBlockedReason": "Manual-only distribution of selected artifacts. Automatic source mirroring remains disabled.",
       "assetRules": [
         {
           "pattern": "^CloudLight-QQ-History-[0-9][\\w.+-]*-win-x64-(?:setup|portable)\\.exe$",
