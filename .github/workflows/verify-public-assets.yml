@@ -1,0 +1,25 @@
+name: Verify public assets
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: Space-separated project IDs to verify
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Verify anonymous downloads against release index
+        env:
+          PROJECT_IDS: ${{ inputs.projects }}
+        run: node scripts/verify-public-assets.mjs
