@@ -45,7 +45,7 @@ async function verifyPublishedAssets(client,repository,release,record,temp,asset
 }
 async function readManifest(client,asset,temp){if(asset.size>1024*1024)throw Error('manifest too large');const file=join(temp,randomUUID());await client.download(asset,file,{maxBytes:1024*1024});return JSON.parse(await readFile(file,'utf8'));}
 function assertRecord(config,id,record){const errors=validateIndex({schemaVersion:1,generatedAt:new Date().toISOString(),projects:{[id]:{latestVersion:record.version,releases:[record]}}});if(errors.length)throw Error(errors.join('; '));if(!config.sources.some(s=>s.projectId===id)||record.tag!==mirrorTag(id,record.sourceTag))throw Error('manifest identity mismatch');}
-export async function mirrorRelease({config,source,release,sourceClient,targetClient,localFiles,channelOverride}) {
+export async function mirrorRelease({config,source,release,sourceClient,targetClient,localFiles,channelOverride,knownReleases=[]}) {
  const inferred=channelOf(release.tag_name,release.prerelease);
  if(channelOverride && channelOverride!==inferred && !(localFiles && inferred==='unknown' && release.prerelease===true && ['rc','beta','alpha'].includes(channelOverride))) throw Error('unverified channel override');
  const channel=channelOverride??inferred;
@@ -89,9 +89,15 @@ export async function mirrorRelease({config,source,release,sourceClient,targetCl
   if(existing.some(a=>!expectedNames.has(a.name)))throw Error('unexpected target asset; refusing to publish');
   if(!old){stage='verification manifest upload';const file=join(temp,randomUUID());await writeFile(file,JSON.stringify({schemaVersion:1,projectId:source.projectId,release:record},null,2)+'\n');const result=await targetClient.upload(target,file,MANIFEST);await verifyAsset(targetClient,result,await hashFile(file),temp);}
   if(target.draft){stage='target release publication';target=await targetClient.json(route+'/'+target.id,{method:'PATCH',body:{draft:false,prerelease:record.prerelease,make_latest:'false'}});}
-  stage='public release verification';const publicRelease=await targetClient.json(route+'/tags/'+encodeURIComponent(tag),{authenticated:false});if(publicRelease.id!==target.id)throw Error('public release ID mismatch');await verifyPublishedAssets(targetClient,config.targetRepository,publicRelease,record,temp);
+  stage='public release verification';
+  // An unchanged record already in the verified index has passed publication
+  // checks. The runtime has confirmed the target repository is still public.
+  const alreadyVerified=Boolean(old)&&knownReleases.some(previous=>JSON.stringify(previous)===JSON.stringify(record));
+  const publicRelease=alreadyVerified?target:await targetClient.json(route+'/tags/'+encodeURIComponent(tag),{authenticated:false});
+  if(publicRelease.id!==target.id)throw Error('public release ID mismatch');
+  await verifyPublishedAssets(targetClient,config.targetRepository,publicRelease,record,temp,alreadyVerified?existing:undefined);
   return {projectId:source.projectId,status:'MIRRORED',version:record.version,skipped};
- }catch(e){throw Error(stage+': '+e.message);}finally{await rm(temp,{recursive:true,force:true});}
+ }catch(e){throw Error(stage+': '+e.message,{cause:e});}finally{await rm(temp,{recursive:true,force:true});}
 }
 export async function buildIndex(config,targetClient,previous={}) {
  const temp=await mkdtemp(join(tmpdir(),'cloudlight-index-'));
@@ -103,7 +109,13 @@ export async function buildIndex(config,targetClient,previous={}) {
   const published=(await targetClient.releases(config.targetRepository)).filter(r=>!r.draft);
   for(const r of published){const source=config.sources.find(s=>r.tag_name.startsWith(s.projectId+'--'));if(!source)continue;
    const assets=await targetClient.assets(config.targetRepository,r.id);const ma=assets.find(a=>a.name===MANIFEST);if(!ma)throw Error('published mirror lacks manifest: '+r.tag_name);
-   const m=await readManifest(targetClient,ma,temp);if(m.schemaVersion!==1||m.projectId!==source.projectId)throw Error('invalid public manifest');assertRecord(config,m.projectId,m.release);
+   const cached=previous.projects?.[source.projectId]?.releases.find(record=>record.tag===r.tag_name);
+   const snapshot=cached&&{schemaVersion:1,projectId:source.projectId,release:cached};
+   const encoded=snapshot&&JSON.stringify(snapshot,null,2)+'\n';
+   const m=encoded&&ma.state==='uploaded'&&ma.size===Buffer.byteLength(encoded)&&digestOf(ma)===createHash('sha256').update(encoded).digest('hex')
+     ?snapshot:await readManifest(targetClient,ma,temp);
+   if(m.schemaVersion!==1||m.projectId!==source.projectId)throw Error('invalid public manifest');assertRecord(config,m.projectId,m.release);
+   if(cached&&JSON.stringify(cached)!==JSON.stringify(m.release))throw Error('historical release changed: '+r.tag_name);
    await verifyPublishedAssets(targetClient,config.targetRepository,r,m.release,temp,assets);
    projects[m.projectId].releases.push(m.release);
   }
@@ -118,7 +130,25 @@ export async function buildIndex(config,targetClient,previous={}) {
 export async function saveIndex(file,index){const temp=file+'.'+randomUUID()+'.tmp';try{await writeFile(temp,JSON.stringify(index,null,2)+'\n',{flag:'wx'});await rename(temp,file);}finally{await rm(temp,{force:true});}}
 export async function syncAll({config,sourceClient,targetClient,previous,writeIndex}) {
  const summary=[];
- for(const source of config.sources.filter(s=>s.enabled)) {let stage='source release discovery (check read access, visibility and rate limit)';try{const releases=await sourceClient.releases(source.repository);const release=chooseRelease(releases,source.selection);if(!release){summary.push({projectId:source.projectId,status:'NO_RELEASE'});continue;}stage='source asset listing';release.assets=await sourceClient.assets(source.repository,release.id);stage='mirror';summary.push(await mirrorRelease({config,source,release,sourceClient,targetClient}));}catch(e){summary.push({projectId:source.projectId,status:'ERROR',error:stage+': '+e.message});}}
+ for(const source of config.sources.filter(s=>s.enabled)) {
+  let stage='source release discovery';
+  const known=previous.projects?.[source.projectId];
+  try {
+   const releases=await sourceClient.releases(source.repository);
+   const release=chooseRelease(releases,source.selection);
+   if(!release){summary.push({projectId:source.projectId,status:'NO_RELEASE',lastIndexedVersion:known?.latestVersion??null});continue;}
+   stage='source asset listing';
+   release.assets=await sourceClient.assets(source.repository,release.id);
+   stage='mirror';
+   const result=await mirrorRelease({config,source,release,sourceClient,targetClient,knownReleases:known?.releases});
+   summary.push({...result,checkedAt:new Date().toISOString()});
+  }catch(e){
+   const fault=e.cause?.kind?e.cause:e;
+   summary.push({projectId:source.projectId,status:'ERROR',stage,kind:fault.kind??'VERIFICATION_ERROR',
+     httpStatus:fault.status??null,lastIndexedVersion:known?.latestVersion??null,failedAt:new Date().toISOString(),
+     retry:/RATE_LIMIT|SERVER_ERROR|NETWORK|TIMEOUT/.test(fault.kind??''),error:stage+': '+e.message});
+  }
+ }
  try{const index=await buildIndex(config,targetClient,previous);await writeIndex(index);}catch(e){summary.push({projectId:'INDEX',status:'ERROR',error:'public index update: '+e.message});}
  return summary;
 }

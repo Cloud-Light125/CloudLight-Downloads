@@ -8,6 +8,47 @@ import { loadConfig,validateConfig } from './config.mjs';
 import { syncAll,chooseRelease,selectAssets,mirrorTag,channelOf,buildIndex,saveIndex,MANIFEST,expectedDownloadUrl,mirrorRelease } from './mirror.mjs';
 import { validateIndex, validPackageName, platformMatches, assetLabel,validAssetKind } from './index-schema.mjs';
 import { GitHub,ApiError } from './github.mjs';
+
+test('GET backoff honors primary reset, secondary Retry-After, 429, timeout and 5xx',async()=>{
+ const now=Date.parse('2026-12-02T00:00:00Z');
+ const failures=[
+  [()=>new Response('{}',{status:403,headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':String(now/1000+75)}}),75000],
+  [()=>new Response('{}',{status:403,headers:{'retry-after':'80'}}),80000],
+  [()=>new Response('{}',{status:429}),60000],
+  [()=>new Response('{}',{status:500}),1000],
+  [()=>{throw new DOMException('timed out','TimeoutError');},1000],
+ ];
+ for(const [fail,delay] of failures){
+  let calls=0;const waits=[];
+  const client=new GitHub(null,{fetcher:async()=>++calls===1?fail():Response.json({ok:true}),
+   now:()=>now,random:()=>0.5,sleep:async ms=>waits.push(ms)});
+  assert.deepEqual(await client.json('/repos/x/y/releases'),{ok:true});
+  assert.deepEqual(waits,[delay+500]);
+ }
+});
+
+test('permissions, 404 and rate resets outside the retry budget make one request',async()=>{
+ const now=Date.parse('2026-12-02T00:00:00Z');
+ for(const [status,headers,kind] of [
+  [403,{},'ACCESS_DENIED'],[404,{},'NOT_FOUND_OR_INACCESSIBLE'],
+  [403,{'x-ratelimit-remaining':'0','x-ratelimit-reset':String(now/1000+900)},'PRIMARY_RATE_LIMIT'],
+ ]){
+  let calls=0;
+  const client=new GitHub(null,{now:()=>now,sleep:async()=>assert.fail('unexpected retry'),
+   fetcher:async()=>{calls++;return new Response('{}',{status,headers});}});
+  await assert.rejects(client.json('/repos/x/y/releases'),e=>e.status===status&&e.kind===kind);
+  assert.equal(calls,1);
+ }
+});
+
+test('release listing fetches later pages before choosing the newest published version',async()=>{
+ const calls=[];
+ const first=Array.from({length:100},(_,id)=>({id,draft:false,prerelease:false,published_at:'2026-01-01T00:00:00Z'}));
+ const newest={id:101,draft:false,prerelease:true,published_at:'2026-12-01T00:00:00Z',tag_name:'v2.0.0-beta.1'};
+ const client=new GitHub('x',{fetcher:async url=>{const page=url.searchParams.get('page');calls.push(page);return Response.json(page==='1'?first:[newest,{id:102,draft:true}]);}});
+ assert.deepEqual(chooseRelease(await client.releases('x/y'),'latest-published'),newest);
+ assert.deepEqual(calls,['1','2']);
+});
 const config=await loadConfig();
 const names=JSON.parse(await readFile(new URL('./fixtures/approved-names.json',import.meta.url),'utf8'));
 const bytes=Buffer.from('MOCK INSTALLER BYTES - never a real publication');
@@ -32,6 +73,51 @@ class MockGitHub {
  add(s,{tag='v1.0.0',date='2026-10-01T00:00:00Z',prerelease=false,assets=names[s.projectId]}={}){const r={id:this.id++,repo:s.repository,tag_name:tag,published_at:date,prerelease,draft:false,assets:assets.map(n=>this.asset(n))};this.rows.push(r);return r;}
 }
 const empty=()=>({schemaVersion:1,generatedAt:null,projects:Object.fromEntries(config.sources.map(s=>[s.projectId,{latestVersion:null,releases:[]}]))});
+
+test('multiple source failures retain verified history, admit an independent update and recover',async()=>{
+ const source=new MockGitHub(),target=new MockGitHub();
+ const active=config.sources.filter(s=>s.enabled);
+ for(const s of active)source.add(s);
+ const baseline=await run(source,target);
+ const getReleases=source.releases.bind(source);
+ const faults=new Map([
+  [active[0].repository,new ApiError('source',403,new Headers({'x-ratelimit-remaining':'0'}))],
+  [active[1].repository,new ApiError('source',429,new Headers({'retry-after':'60'}))],
+  [active[2].repository,Object.assign(new Error('fixture timeout'),{kind:'TIMEOUT'})],
+  [active[3].repository,new ApiError('source',500,new Headers())],
+  [active[4].repository,new ApiError('source',404,new Headers())],
+ ]);
+ source.releases=async repo=>{if(faults.has(repo))throw faults.get(repo);return getReleases(repo);};
+ const next=active[5];
+ source.add(next,{tag:'v2.0.0',date:'2026-12-01T00:00:00Z'});
+ const partial=await run(source,target,baseline.index);
+ assert.equal(partial.summary.filter(row=>row.status==='ERROR').length,5);
+ for(const s of active.slice(0,5))assert.deepEqual(partial.index.projects[s.projectId],baseline.index.projects[s.projectId]);
+ assert.deepEqual(partial.index.projects[next.projectId].releases.map(r=>r.version),['2.0.0','1.0.0']);
+ assert.equal(partial.summary[0].kind,'PRIMARY_RATE_LIMIT');
+ assert.equal(partial.summary[0].lastIndexedVersion,'1.0.0');
+ assert.equal(partial.summary[4].retry,false);
+ faults.clear();
+ const recovered=await run(source,target,partial.index);
+ assert.ok(recovered.summary.every(row=>row.status==='MIRRORED'));
+ assert.deepEqual(recovered.index,partial.index);
+});
+
+test('missing historical release or asset leaves the previous index intact',async()=>{
+ const source=new MockGitHub(),target=new MockGitHub();
+ source.add(config.sources[0]);
+ const initial=await run(source,target);
+ source.rows=[];
+ const [release]=target.rows;
+ release.assets=release.assets.filter(a=>a.name===MANIFEST);
+ const missingAsset=await run(source,target,initial.index);
+ assert.ok(missingAsset.summary.some(row=>row.projectId==='INDEX'&&row.status==='ERROR'));
+ assert.deepEqual(missingAsset.index,initial.index);
+ target.rows=[];
+ const missingRelease=await run(source,target,initial.index);
+ assert.ok(missingRelease.summary.some(row=>row.projectId==='INDEX'&&row.status==='ERROR'));
+ assert.deepEqual(missingRelease.index,initial.index);
+});
 
 test('distribution attachments require explicit kinds and cannot disguise stable debug packages',()=>{
  assert.equal(validAssetKind('ColorDuo-1.1.3-dualsim.1-debug.apk',undefined,'android',true),false);

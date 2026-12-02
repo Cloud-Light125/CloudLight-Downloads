@@ -3,12 +3,22 @@ import { readFile, stat } from 'node:fs/promises';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
-export class ApiError extends Error { constructor(stage,status,headers) { super(stage+': HTTP '+status+(status===404?' (repository/release absent OR token cannot read it)':'')+([401,403].includes(status)?' (authentication/permission/rate limit)':'')+(headers?.get('x-ratelimit-remaining')==='0'?' rate limit exhausted; reset='+headers.get('x-ratelimit-reset'):'')); this.status=status; } }
+export class ApiError extends Error {
+  constructor(stage,status,headers,message='') {
+    const primary=[403,429].includes(status)&&headers?.get('x-ratelimit-remaining')==='0';
+    const secondary=[403,429].includes(status)&&(headers?.has('retry-after')||/secondary rate limit|abuse detection/i.test(message));
+    const kind=primary?'PRIMARY_RATE_LIMIT':secondary?'SECONDARY_RATE_LIMIT':status===429?'RATE_LIMIT':status===404?'NOT_FOUND_OR_INACCESSIBLE':[401,403].includes(status)?'ACCESS_DENIED':status>=500?'SERVER_ERROR':'HTTP_ERROR';
+    super(stage+': HTTP '+status+' '+kind);
+    Object.assign(this,{status,kind,retryAfter:headers?.get('retry-after'),reset:primary?headers?.get('x-ratelimit-reset'):undefined});
+  }
+}
 const pause = ms => new Promise(r=>setTimeout(r,ms));
 export const digestOf = a => /^sha256:([a-f0-9]{64})$/i.exec(a?.digest ?? '')?.[1].toLowerCase();
 export async function hashFile(file) {const hash=createHash('sha256');let size=0;for await(const chunk of createReadStream(file)){size+=chunk.length;hash.update(chunk);}return {size,sha256:hash.digest('hex')};}
 export class GitHub {
-  constructor(token, {fetcher=fetch}={}) { this.token=token; this.fetcher=fetcher; }
+  constructor(token, {fetcher=fetch,sleep=pause,random=Math.random,now=Date.now}={}) {
+    Object.assign(this,{token,fetcher,sleep,random,now});
+  }
   async request(url,{method='GET',body,accept='application/vnd.github+json',size,authenticated=true,timeout=120000,stage='GitHub API'}={}) {
     const u=new URL(url.startsWith('/')?'https://api.github.com'+url:url);
     if (!['api.github.com','uploads.github.com'].includes(u.hostname) || u.protocol!=='https:') throw new Error('untrusted authenticated API URL');
@@ -19,10 +29,27 @@ export class GitHub {
         if(body) headers['Content-Type']=typeof body==='function'?'application/octet-stream':'application/json';
         if(size!==undefined) headers['Content-Length']=String(size);
         const res=await this.fetcher(u,{method,headers,body:typeof body==='function'?body():body?JSON.stringify(body):undefined,duplex:'half',redirect:'manual',signal:AbortSignal.timeout(timeout)});
-        if((res.status>=500 || res.status===429) && attempt<2 && method==='GET'){await res.body?.cancel();await pause(Math.min(Number(res.headers.get('retry-after')||1)*1000,5000));continue;}
-        if(!res.ok && ![301,302,303,307,308].includes(res.status)) {await res.body?.cancel();throw new ApiError(stage,res.status,res.headers);}
+        if(!res.ok && ![301,302,303,307,308].includes(res.status)) {
+          let message='';
+          if(res.status===403 || res.status===429){
+            try{message=(await this.smallJson(res)).message??'';}catch{}
+          }else await res.body?.cancel();
+          throw new ApiError(stage,res.status,res.headers,message);
+        }
         return res;
-      } catch(e) {if(!(e instanceof ApiError) && method==='GET' && attempt<2){await pause(500*(attempt+1));continue;}throw e;}
+      } catch(e) {
+        const api=e instanceof ApiError;
+        const transient=api?e.kind.endsWith('RATE_LIMIT')||e.kind==='SERVER_ERROR':e instanceof TypeError||['AbortError','TimeoutError'].includes(e.name);
+        if(!api&&transient) e.kind=['AbortError','TimeoutError'].includes(e.name)||/TIMEOUT/.test(e.cause?.code??'')?'TIMEOUT':'NETWORK';
+        if(method!=='GET'||!transient||attempt>=2)throw e;
+        const retryAfter=e.retryAfter==null?0:/^\d+$/.test(e.retryAfter)?Number(e.retryAfter)*1000:Date.parse(e.retryAfter)-this.now();
+        const reset=e.reset?Number(e.reset)*1000-this.now():0;
+        const delay=Math.max(Number.isFinite(retryAfter)?retryAfter:0,Number.isFinite(reset)?reset:0,
+          (e.kind?.endsWith('RATE_LIMIT')?60000:1000)*2**attempt)+Math.floor(this.random()*1000);
+        // A long reset is deferred to the next run. Never retry earlier than GitHub requests.
+        if(delay>180000)throw e;
+        await this.sleep(delay);
+      }
     }
   }
   async json(route,options={}) {const res=await this.request(route,options);if(!res.ok)throw new Error('unexpected API redirect');if(res.status===204)return null;return this.smallJson(res);}

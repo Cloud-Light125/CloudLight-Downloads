@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm run validate
+      - name: Prove rate-limit recovery and history preservation
+        run: npm test
       - name: Mirror sources and regenerate verified index
         id: sync
         continue-on-error: true
@@ -28,7 +30,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SOURCE_RELEASES_READ_TOKEN: ${{ secrets.SOURCE_RELEASES_READ_TOKEN }}
       - name: Commit successful index changes, including partial project success
-        if: always() && steps.sync.outcome != 'skipped'
+        if: steps.sync.outputs.result == 'SUCCESS' || steps.sync.outputs.result == 'PARTIAL'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
