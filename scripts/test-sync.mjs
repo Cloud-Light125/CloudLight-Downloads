@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { loadConfig,validateConfig } from './config.mjs';
-import { syncAll,chooseRelease,selectAssets,mirrorTag,channelOf,buildIndex,saveIndex,MANIFEST,expectedDownloadUrl } from './mirror.mjs';
-import { validateIndex, validPackageName, platformMatches, assetLabel } from './index-schema.mjs';
+import { syncAll,chooseRelease,selectAssets,mirrorTag,channelOf,buildIndex,saveIndex,MANIFEST,expectedDownloadUrl,mirrorRelease } from './mirror.mjs';
+import { validateIndex, validPackageName, platformMatches, assetLabel,validAssetKind } from './index-schema.mjs';
 import { GitHub,ApiError } from './github.mjs';
 const config=await loadConfig();
 const names=JSON.parse(await readFile(new URL('./fixtures/approved-names.json',import.meta.url),'utf8'));
@@ -32,6 +32,38 @@ class MockGitHub {
  add(s,{tag='v1.0.0',date='2026-10-01T00:00:00Z',prerelease=false,assets=names[s.projectId]}={}){const r={id:this.id++,repo:s.repository,tag_name:tag,published_at:date,prerelease,draft:false,assets:assets.map(n=>this.asset(n))};this.rows.push(r);return r;}
 }
 const empty=()=>({schemaVersion:1,generatedAt:null,projects:Object.fromEntries(config.sources.map(s=>[s.projectId,{latestVersion:null,releases:[]}]))});
+
+test('distribution attachments require explicit kinds and cannot disguise stable debug packages',()=>{
+ assert.equal(validAssetKind('ColorDuo-1.1.3-dualsim.1-debug.apk',undefined,'android',true),false);
+ assert.equal(validAssetKind('ColorDuo-1.1.3-dualsim.1-debug.apk','test-package','android',true),true);
+ assert.equal(validAssetKind('ColorDuo-1.1.3-dualsim.1-debug.apk','test-package','android',false),false);
+ assert.equal(validAssetKind('ColorDuo-1.1.3-dualsim.1-debug.apk','test-package','windows',true),false);
+ assert.equal(validAssetKind('ColorDuo-1.1.3-dualsim.1-corresponding-source.zip','source','android',true),true);
+ for(const name of ['credentials.zip','source.zip','debug.apk','.env','private.key','symbols.zip'])assert.equal(validAssetKind(name,'source','android',true),false);
+ assert.equal(validAssetKind('SHA256SUMS.txt','checksum','linux',true),true);
+ assert.equal(assetLabel({name:'XMM-1-third-party-sources.tar.gz',kind:'source'}),'对应源码 / 构建资料');
+});
+
+test('manual test channels preserve the binary version and signed source pairing without enabling automatic overrides',async()=>{
+ const source={...config.sources.find(s=>s.projectId==='colorduo-dualsim'),assetRules:[
+  {pattern:'^ColorDuo-1\\.1\\.3-dualsim\\.1-debug\\.apk$',platform:'android',arch:'arm64',kind:'test-package'},
+  {pattern:'^ColorDuo-1\\.1\\.3-dualsim\\.1-corresponding-source\\.zip$',platform:'android',arch:'arm64',kind:'source'}
+ ]};
+ const release={tag_name:'v1.1.3-dualsim.1',prerelease:true,draft:false,published_at:'2026-11-27T01:00:00Z',assets:source.assetRules.map((r,i)=>({name:i?'ColorDuo-1.1.3-dualsim.1-corresponding-source.zip':'ColorDuo-1.1.3-dualsim.1-debug.apk',size:bytes.length,digest:'sha256:'+sha(bytes)}))};
+ const target=new MockGitHub();
+ await assert.rejects(()=>mirrorRelease({config,source,release,targetClient:target,channelOverride:'beta'}),/unverified channel override/);
+ assert.equal(target.rows.length,0);
+ const dir=await mkdtemp(join(tmpdir(),'cloudlight-manual-test-'));
+ try{
+  const files=new Map();for(const a of release.assets){const file=join(dir,a.name);await writeFile(file,bytes);files.set(a.name,file);}
+  await assert.rejects(()=>mirrorRelease({config,source,release,targetClient:target,localFiles:files,channelOverride:'stable'}),/unverified channel override/);
+  await mirrorRelease({config,source,release,targetClient:target,localFiles:files,channelOverride:'beta'});
+  const index=await buildIndex(config,target,empty());const r=index.projects[source.projectId].releases[0];
+  assert.equal(r.version,'1.1.3-dualsim.1');assert.equal(r.channel,'beta');assert.equal(r.prerelease,true);
+  assert.deepEqual(new Set(r.assets.map(a=>a.kind)),new Set(['source','test-package']));
+  const bad=structuredClone(index);bad.projects[source.projectId].releases[0].prerelease=false;assert.ok(validateIndex(bad).length);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
 test('CloudLight Clash only mirrors Windows x64 Setup and Portable packages',()=>{
  const source=config.sources.find(s=>s.projectId==='cloudlight-clash');
  const rejected=['SHA256SUMS.txt','SOURCE.zip','logs.zip','CloudLight-Clash-1.0.0-Windows-x64-Debug.zip','CloudLight-Clash-1.0.0-Windows-arm64-Portable.zip','CloudLight-Clash-1.0.0-Windows-x64-Portable.zip.sha256','other.zip'];
@@ -143,7 +175,7 @@ test('six added sources stay disabled until publication gates are met', async()=
  assert.ok(validateConfig(bad).length);
 });
 test('TAR, FPK, APK and deployment files require explicit rules and matching platforms',()=>{
- const cases=[['cloudlight-xiaomi-docker','cloudlight-xiaomi-amd64.tar','linux','x64'],['cloudlight-xiaomi-docker','compose.yml','linux','x64'],['cloudlight-xiaomi-docker','docker-setup.md','linux','x64'],['cloudlight-xiaomi-docker','cloudlight-xiaomi-amd64.tar.sha256','linux','x64'],['cloudlight-secure-backup','CloudLightSecureBackup-0.3.10-fnos-x86_64.fpk','fnos','x64'],['colorduo-dualsim','ColorDuo-1.1.3-dualsim.1.apk','android','unknown']];
+ const cases=[['cloudlight-xiaomi-docker','cloudlight-xiaomi-amd64.tar','linux','x64'],['cloudlight-xiaomi-docker','compose.yml','linux','x64'],['cloudlight-xiaomi-docker','docker-setup.md','linux','x64'],['cloudlight-xiaomi-docker','cloudlight-xiaomi-amd64.tar.sha256','linux','x64'],['cloudlight-secure-backup','CloudLightSecureBackup-0.3.10-fnos-x86_64.fpk','fnos','x64'],['sesame-m-cloudlight','Sesame-M-1.5.2-arm64-v8a-release.apk','android','arm64']];
  for(const [id,name,platform,arch] of cases){
   const source=config.sources.find(s=>s.projectId===id);
   const result=selectAssets(source,{assets:[{name,size:100},{name:'private-settings.yml',size:100},{name:'unknown.apk',size:100}]});

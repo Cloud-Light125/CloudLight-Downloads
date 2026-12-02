@@ -3,10 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { digestOf, hashFile } from './github.mjs';
-import { TARGET_REPOSITORY, validateIndex, sortReleases, validDate, validVersion, validFilename, validPackageName, platformMatches } from './index-schema.mjs';
+import { TARGET_REPOSITORY, validateIndex, sortReleases, validDate, validVersion, validFilename, validAssetKind, platformMatches } from './index-schema.mjs';
 export const MANIFEST='cloudlight-release.json';
 export const LIMIT=2**31;
-const excluded=/(?:symbols?|debug|source|fixture|\.pdb|(?:^|[-_.])(?:service|agent)(?:[-_.]|$))/i;
 export function channelOf(tag,prerelease) {const c=/(?:^|[.\/_-])(rc|beta|alpha)(?:[.\d_-]|$)/i.exec(tag)?.[1].toLowerCase();return c??(prerelease||/^v?\d+(?:\.\d+)+-[0-9A-Za-z]/.test(tag)?'unknown':'stable');}
 export function mirrorTag(id,tag){if(!validVersion(tag))throw Error('invalid original tag');const safe=/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,150}$/.test(tag)&&!tag.includes('..')&&!tag.endsWith('.')&&!tag.endsWith('.lock')&&!tag.includes('--sha256-');return id+'--'+(safe?tag:tag.replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80)+'--sha256-'+createHash('sha256').update(tag).digest('hex'));}
 export function chooseRelease(releases,selection) {
@@ -17,12 +16,12 @@ export function chooseRelease(releases,selection) {
 export function selectAssets(source,release) {
  const selected=[],skipped=[];
  for(const a of release.assets??[]){const matches=source.assetRules.filter(r=>new RegExp(r.pattern,'i').test(a.name));
- if(excluded.test(a.name)||!validFilename(a.name)||!validPackageName(a.name)||!matches.length){skipped.push({name:a.name,reason:'not an approved installer'});continue;}
+ if(!validFilename(a.name)||!matches.length||!validAssetKind(a.name,matches[0].kind,matches[0].platform,release.prerelease)){skipped.push({name:a.name,reason:'not an approved installer or distribution attachment'});continue;}
  if(matches.length!==1)throw Error('ambiguous asset rules: '+a.name);
  if(!Number.isSafeInteger(a.size)||a.size<=0||a.size>=LIMIT){skipped.push({name:a.name,reason:'invalid size or >= 2 GiB'});continue;}
  const rule=matches[0];if(!platformMatches(a.name,rule.platform))throw Error('rule platform mismatch');
  if(selected.some(s=>s.asset.name===a.name))throw Error('duplicate source asset');
- selected.push({asset:a,platform:rule.platform,arch:rule.arch});}
+ selected.push({asset:a,platform:rule.platform,arch:rule.arch,...(rule.kind?{kind:rule.kind}:{})});}
  return {selected,skipped};
 }
 export async function verifyAsset(client,asset,expected,temp) {
@@ -37,7 +36,7 @@ export function expectedDownloadUrl(repository,tag,name) {
 }
 // A draft's untagged-* URL is temporary. This URL is only a publication plan
 // until a fresh public API response and its assets have been verified below.
-const cleanAsset=(asset,data,platform,arch,repository,tag)=>({name:asset.name,size:data.size,sha256:data.sha256,platform,arch,downloadUrl:expectedDownloadUrl(repository,tag,asset.name)});
+const cleanAsset=(asset,data,platform,arch,repository,tag,kind)=>({name:asset.name,size:data.size,sha256:data.sha256,platform,arch,downloadUrl:expectedDownloadUrl(repository,tag,asset.name),...(kind?{kind}:{})});
 async function verifyPublishedAssets(client,repository,release,record,temp,assets) {
  if(release.draft!==false||!validDate(release.published_at)||release.tag_name!==record.tag||release.prerelease!==record.prerelease)throw Error('target release not publicly published or identity/prerelease mismatch');
  assets??=await client.assets(repository,release.id);
@@ -46,7 +45,10 @@ async function verifyPublishedAssets(client,repository,release,record,temp,asset
 }
 async function readManifest(client,asset,temp){if(asset.size>1024*1024)throw Error('manifest too large');const file=join(temp,randomUUID());await client.download(asset,file,{maxBytes:1024*1024});return JSON.parse(await readFile(file,'utf8'));}
 function assertRecord(config,id,record){const errors=validateIndex({schemaVersion:1,generatedAt:new Date().toISOString(),projects:{[id]:{latestVersion:record.version,releases:[record]}}});if(errors.length)throw Error(errors.join('; '));if(!config.sources.some(s=>s.projectId===id)||record.tag!==mirrorTag(id,record.sourceTag))throw Error('manifest identity mismatch');}
-export async function mirrorRelease({config,source,release,sourceClient,targetClient,localFiles}) {
+export async function mirrorRelease({config,source,release,sourceClient,targetClient,localFiles,channelOverride}) {
+ const inferred=channelOf(release.tag_name,release.prerelease);
+ if(channelOverride && channelOverride!==inferred && !(localFiles && inferred==='unknown' && release.prerelease===true && ['rc','beta','alpha'].includes(channelOverride))) throw Error('unverified channel override');
+ const channel=channelOverride??inferred;
  const temp=await mkdtemp(join(tmpdir(),'cloudlight-mirror-'));let stage='selection';
  try {
   const {selected,skipped}=selectAssets(source,release);
@@ -68,7 +70,7 @@ export async function mirrorRelease({config,source,release,sourceClient,targetCl
   const oldManifestAsset=existing.find(a=>a.name===MANIFEST);
   const old=oldManifestAsset?await readManifest(targetClient,oldManifestAsset,temp):null;
   if(!target.draft&&!old)throw Error('published release lacks verification manifest; manual audit required');
-  const record={version:release.tag_name.replace(/^v(?=\d)/,''),sourceTag:release.tag_name,tag,channel:channelOf(release.tag_name,release.prerelease),sourcePrerelease:release.prerelease,prerelease:release.prerelease||channelOf(release.tag_name,release.prerelease)!=='stable',publishedAt:release.published_at,assets:[]};
+  const record={version:release.tag_name.replace(/^v(?=\d)/,''),sourceTag:release.tag_name,tag,channel,sourcePrerelease:release.prerelease,prerelease:release.prerelease||channel!=='stable',publishedAt:release.published_at,assets:[]};
   if(old){assertRecord(config,source.projectId,old.release);if(old.projectId!==source.projectId||old.release.tag!==tag)throw Error('existing manifest conflict');
    const oldHeader={...old.release,assets:[]};if(JSON.stringify(oldHeader)!==JSON.stringify(record))throw Error('immutable release metadata conflict');
    if(old.release.assets.length!==selected.length||selected.some(i=>!old.release.assets.some(a=>a.name===i.asset.name&&a.size===i.asset.size&&a.platform===i.platform&&a.arch===i.arch&&(!digestOf(i.asset)||a.sha256===digestOf(i.asset)))))throw Error('immutable installer selection/content conflict');
@@ -79,7 +81,7 @@ export async function mirrorRelease({config,source,release,sourceClient,targetCl
     if(found){stage='target asset verification';await verifyAsset(targetClient,found,data,temp);}
     else{stage='asset upload';try{found=await targetClient.upload(target,file,a.name);}catch(e){throw Error('upload failed; leave draft/objects for retry: '+e.message);}}
    }
-   stage='target asset verification';await verifyAsset(targetClient,found,data,temp);record.assets.push(cleanAsset(found,data,item.platform,item.arch,config.targetRepository,tag));
+   stage='target asset verification';await verifyAsset(targetClient,found,data,temp);record.assets.push(cleanAsset(found,data,item.platform,item.arch,config.targetRepository,tag,item.kind));
   }
   record.assets.sort((a,b)=>a.name.localeCompare(b.name));assertRecord(config,source.projectId,record);
   if(old&&JSON.stringify(old.release)!==JSON.stringify(record))throw Error('immutable published manifest/content conflict');

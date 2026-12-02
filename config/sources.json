@@ -367,14 +367,21 @@
       "displayName": "ColorDuo dual-SIM repair",
       "enabled": false,
       "selection": "latest-published",
-      "verifiedAt": "2026-11-26",
-      "evidence": "Local source, build/version files, current acceptance records and authenticated GitHub Release metadata reviewed.",
-      "releaseBlockedReason": "GPL-3.0 corresponding modified source is private; test signing certificate and incomplete dual-SIM device matrix. No public APK.",
+      "verifiedAt": "2026-12-02",
+      "evidence": "Manually approved 1.1.3-dualsim.1 test APK and audited corresponding source archive. Automatic private Release mirroring remains disabled.",
+      "releaseBlockedReason": "Manual-only distribution. Private source releases may contain signing material and must never be mirrored automatically.",
       "assetRules": [
         {
-          "pattern": "^ColorDuo-[0-9][\\w.+-]*\\.apk$",
+          "pattern": "^ColorDuo-1\\.1\\.3-dualsim\\.1-debug\\.apk$",
           "platform": "android",
-          "arch": "unknown"
+          "arch": "universal",
+          "kind": "test-package"
+        },
+        {
+          "pattern": "^ColorDuo-1\\.1\\.3-dualsim\\.1-corresponding-source\\.zip$",
+          "platform": "android",
+          "arch": "universal",
+          "kind": "source"
         }
       ]
     },

@@ -18,9 +18,10 @@ try{
  const date=args.includes('--published-at')?get('--published-at'):null;
  if(args.includes('--publish')&&!validDate(date))throw Error('PENDING_MANUAL: provide --published-at with a verified ISO8601 release timestamp; legacy plan date is ignored');
  const release={tag_name:tag,draft:false,prerelease:channel!=='stable',published_at:date,assets};
- if(channelOf(tag,release.prerelease)!==channel)throw Error('version/channel mismatch');
+ const inferred=channelOf(tag,release.prerelease);
+ if(inferred!==channel && !(inferred==='unknown' && release.prerelease && ['rc','beta','alpha'].includes(channel)))throw Error('version/channel mismatch');
  if(selectAssets(source,release).selected.length!==assets.length)throw Error('every explicit file must be an eligible installer');
  console.log(JSON.stringify({state:'LOCAL_VERIFIED_NOT_PUBLISHED',publishedAt:date,projectId:source.projectId,tag:mirrorTag(source.projectId,tag),assets},null,2));
  // Historical R2 key/url fields are ignored. Only explicitly named files are uploaded.
- if(args.includes('--publish')){const ctx=await clients();await mirrorRelease({...ctx,source,release,localFiles:files});await saveIndex(INDEX_FILE,await buildIndex(config,ctx.targetClient,await readIndex()));console.log('PUBLIC_RELEASE_AND_LOCAL_INDEX_UPDATED: commit/push index separately');}
+ if(args.includes('--publish')){const ctx=await clients();await mirrorRelease({...ctx,source,release,localFiles:files,channelOverride:channel});await saveIndex(INDEX_FILE,await buildIndex(config,ctx.targetClient,await readIndex()));console.log('PUBLIC_RELEASE_AND_LOCAL_INDEX_UPDATED: commit/push index separately');}
 }catch(e){console.error(e.message);process.exitCode=1;}

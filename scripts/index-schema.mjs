@@ -13,8 +13,16 @@ export const sortReleases = rs => [...rs].sort((a,b) => Date.parse(b.publishedAt
 export const formatBytes = b => b < 1024 ? b+' B' : b < 1048576 ? (b/1024).toFixed(1)+' KiB' : b < 1073741824 ? (b/1048576).toFixed(1)+' MiB' : (b/1073741824).toFixed(2)+' GiB';
 // File kinds remain constrained; configuration still needs one exact matching rule.
 export const validPackageName = n => /\.(exe|msi|zip|dmg|tar|tar\.gz|fpk|apk)$/i.test(n) || /^(?:compose\.ya?ml|docker-setup\.md)$/i.test(n) || /\.(?:exe|zip|tar|tar\.gz|fpk|apk)\.sha256$/i.test(n);
+export const ASSET_KINDS = ['source','license','checksum','test-package'];
+export function validAssetKind(name,kind,platform,prerelease) {
+  if (kind === undefined) return validPackageName(name) && !/(?:symbols?|debug|source|fixture|\.pdb|(?:^|[-_.])(?:service|agent)(?:[-_.]|$))/i.test(name);
+  if (kind === 'source') return /^[\w.+-]+-(?:corresponding-source|third-party-sources)\.(?:zip|tar\.gz)$/i.test(name);
+  if (kind === 'license') return /^[\w.+-]+-third-party-notices\.(?:zip|tar\.gz)$/i.test(name);
+  if (kind === 'checksum') return name === 'SHA256SUMS.txt';
+  return kind === 'test-package' && platform === 'android' && prerelease === true && /^[\w.+-]+-debug\.apk$/i.test(name);
+}
 export const platformMatches = (n,p) => /\.(exe|msi)$/i.test(n) ? p === 'windows' : /\.dmg$/i.test(n) ? p === 'macos' : /\.apk$/i.test(n) ? p === 'android' : /\.fpk$/i.test(n) ? p === 'fnos' : /\.tar(?:\.gz)?$/i.test(n) || /^(?:compose\.ya?ml|docker-setup\.md)$/i.test(n) ? p === 'linux' : true;
-export const assetLabel = a => /\.sha256$/i.test(a.name) ? 'SHA-256 校验文件' : /^compose\.ya?ml$/i.test(a.name) ? 'Docker Compose 部署文件' : /^docker-setup\.md$/i.test(a.name) ? 'Docker 部署说明' : /\.tar(?:\.gz)?$/i.test(a.name) ? 'Docker 离线镜像' : /\.fpk$/i.test(a.name) ? '飞牛原生安装包' : /\.apk$/i.test(a.name) ? 'Android APK' : /\.dmg$/i.test(a.name) ? 'macOS 安装包' : /\.msi$/i.test(a.name) || /(?:setup|installer).*\.exe$/i.test(a.name) ? 'Windows 安装程序' : /\.exe$/i.test(a.name) ? 'Windows 便携版' : /portable/i.test(a.name) ? '便携版压缩包' : '部署包 / 压缩包';
+export const assetLabel = a => a.kind === 'source' ? '对应源码 / 构建资料' : a.kind === 'license' ? '第三方许可证与版权声明' : a.kind === 'checksum' || /\.sha256$/i.test(a.name) ? 'SHA-256 校验文件' : a.kind === 'test-package' ? 'Android APK · 测试签名' : /^compose\.ya?ml$/i.test(a.name) ? 'Docker Compose 部署文件' : /^docker-setup\.md$/i.test(a.name) ? 'Docker 部署说明' : /\.tar(?:\.gz)?$/i.test(a.name) ? 'Docker 离线镜像' : /\.fpk$/i.test(a.name) ? '飞牛原生安装包' : /\.apk$/i.test(a.name) ? 'Android APK' : /\.dmg$/i.test(a.name) ? 'macOS 安装包' : /\.msi$/i.test(a.name) || /(?:setup|installer).*\.exe$/i.test(a.name) ? 'Windows 安装程序' : /\.exe$/i.test(a.name) ? 'Windows 便携版' : /portable/i.test(a.name) ? '免安装压缩包' : '部署包 / 压缩包';
 export function allowedDownloadUrl(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.hostname === 'github.com' && !u.port && !u.username && !u.password && !u.search && !u.hash && /^\/Cloud-Light125\/CloudLight-Downloads\/releases\/download\/[^/]+\/[^/]+$/.test(u.pathname); } catch { return false; }
 }
@@ -44,11 +52,11 @@ export function validateIndex(index, allowedIds) {
       const names = new Set();
       for (const a of r.assets) {
         if (!obj(a)) {fail(id+': invalid asset');continue;}
-        if (!fields(a,['name','size','sha256','platform','arch','downloadUrl'])) fail(id+': unexpected asset field');
-        if (!validFilename(a.name) || !validPackageName(a.name) || /(?:symbols?|debug|source|fixture|\.pdb|(?:^|[-_.])(?:service|agent)(?:[-_.]|$))/i.test(a.name)) fail(id+': invalid installer');
+        if (!fields(a,['name','size','sha256','platform','arch','downloadUrl','kind'])) fail(id+': unexpected asset field');
+        if (!validFilename(a.name) || !validAssetKind(a.name,a.kind,a.platform,r.prerelease)) fail(id+': invalid installer or distribution attachment');
         if (names.has(a.name)) fail(id+': duplicate asset name'); names.add(a.name);
         if (!Number.isSafeInteger(a.size) || a.size <= 0 || a.size >= 2**31 || !/^[a-f0-9]{64}$/.test(a.sha256)) fail(id+': invalid size/SHA-256');
-        if (!PLATFORMS.includes(a.platform) || !ARCHITECTURES.includes(a.arch) || a.arch === 'universal' && a.platform !== 'macos' || a.platform === 'macos' && a.arch === 'x86') fail(id+': invalid platform/architecture');
+        if (!PLATFORMS.includes(a.platform) || !ARCHITECTURES.includes(a.arch) || a.arch === 'universal' && !['macos','android'].includes(a.platform) || a.platform === 'macos' && a.arch === 'x86') fail(id+': invalid platform/architecture');
         if (!platformMatches(a.name,a.platform)) fail(id+': platform/extension mismatch');
         if (!allowedDownloadUrl(a.downloadUrl)) fail(id+': unapproved asset URL');
         else {const u = new URL(a.downloadUrl); try { if (decodeURIComponent(u.pathname.split('/').at(-2)) !== r.tag || decodeURIComponent(u.pathname.split('/').at(-1)) !== a.name) fail(id+': asset URL mismatch'); } catch {fail(id+': invalid URL encoding');}}
