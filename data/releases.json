@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-02T04:11:47.991Z",
+  "generatedAt": "2026-12-02T05:26:32.933Z",
   "projects": {
     "cloudlight-wechat": {
       "latestVersion": "2026.906.4",
@@ -468,16 +468,100 @@
       ]
     },
     "cloudlight-secure-backup": {
-      "latestVersion": null,
-      "releases": []
+      "latestVersion": "0.3.13",
+      "releases": [
+        {
+          "version": "0.3.13",
+          "sourceTag": "v0.3.13",
+          "tag": "cloudlight-secure-backup--v0.3.13",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-02T05:24:49Z",
+          "assets": [
+            {
+              "name": "CloudLightSecureBackup-0.3.13-fnos-x86_64.fpk",
+              "size": 53520645,
+              "sha256": "fd3074b7bf295384a3a7f9eddaa5c5f5f1c65f015399bfd5481baad509a9f778",
+              "platform": "fnos",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-secure-backup--v0.3.13/CloudLightSecureBackup-0.3.13-fnos-x86_64.fpk"
+            },
+            {
+              "name": "CloudLightSecureBackup-0.3.13-win-x64-portable.zip",
+              "size": 117173978,
+              "sha256": "e5683d4d862b36604796264b6f46e1f1a60f6da894d0789642401a38b6080f2f",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-secure-backup--v0.3.13/CloudLightSecureBackup-0.3.13-win-x64-portable.zip"
+            },
+            {
+              "name": "CloudLightSecureBackup-0.3.13-win-x64-setup.exe",
+              "size": 114020254,
+              "sha256": "f2bf5b64bfdcc10cf3b0805944a5b5d02d1e6f2694aed29cdac29e0bd5c70577",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-secure-backup--v0.3.13/CloudLightSecureBackup-0.3.13-win-x64-setup.exe"
+            }
+          ]
+        }
+      ]
     },
     "x-media-monitor": {
-      "latestVersion": null,
-      "releases": []
+      "latestVersion": "2026.12.01.2",
+      "releases": [
+        {
+          "version": "2026.12.01.2",
+          "sourceTag": "v2026.12.01.2",
+          "tag": "x-media-monitor--v2026.12.01.2",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-02T05:24:49Z",
+          "assets": [
+            {
+              "name": "x-media-monitor-2026.12.01.2.zip",
+              "size": 411107,
+              "sha256": "88654550aa2d6cab886fb639257e0b7cb2d761df1d5a6b9153b322c84e0d5b84",
+              "platform": "linux",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/x-media-monitor--v2026.12.01.2/x-media-monitor-2026.12.01.2.zip"
+            }
+          ]
+        }
+      ]
     },
     "cloudlight-qq-history": {
-      "latestVersion": null,
-      "releases": []
+      "latestVersion": "1.0.1-rc.59",
+      "releases": [
+        {
+          "version": "1.0.1-rc.59",
+          "sourceTag": "v1.0.1-rc.59",
+          "tag": "cloudlight-qq-history--v1.0.1-rc.59",
+          "channel": "rc",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-02T05:24:49Z",
+          "assets": [
+            {
+              "name": "CloudLight-QQ-History-1.0.1-rc.59-win-x64-portable.exe",
+              "size": 141070971,
+              "sha256": "beb3b8cca9f464320191745b2b6e3554798470356c1f8d2391ae0dc9f16345df",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-qq-history--v1.0.1-rc.59/CloudLight-QQ-History-1.0.1-rc.59-win-x64-portable.exe"
+            },
+            {
+              "name": "CloudLight-QQ-History-1.0.1-rc.59-win-x64-setup.exe",
+              "size": 141464066,
+              "sha256": "bbb3f9b097908be8351816b5b7d5535682919d36652c4e48dfa66d4e6bd8268d",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-qq-history--v1.0.1-rc.59/CloudLight-QQ-History-1.0.1-rc.59-win-x64-setup.exe"
+            }
+          ]
+        }
+      ]
     },
     "cloudlight-xiaomi-docker": {
       "latestVersion": "2.1.6",
