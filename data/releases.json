@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-26T09:46:18.010Z",
+  "generatedAt": "2026-12-02T04:11:47.991Z",
   "projects": {
     "cloudlight-wechat": {
       "latestVersion": "2026.906.4",
@@ -528,8 +528,38 @@
       ]
     },
     "colorduo-dualsim": {
-      "latestVersion": null,
-      "releases": []
+      "latestVersion": "1.1.3-dualsim.1",
+      "releases": [
+        {
+          "version": "1.1.3-dualsim.1",
+          "sourceTag": "v1.1.3-dualsim.1",
+          "tag": "colorduo-dualsim--v1.1.3-dualsim.1",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-02T04:08:16Z",
+          "assets": [
+            {
+              "name": "ColorDuo-1.1.3-dualsim.1-corresponding-source.zip",
+              "size": 805045,
+              "sha256": "ec963efefde525d51282644e963a2eb657277db90147d8ab7db5631d1780ec53",
+              "platform": "android",
+              "arch": "universal",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/colorduo-dualsim--v1.1.3-dualsim.1/ColorDuo-1.1.3-dualsim.1-corresponding-source.zip",
+              "kind": "source"
+            },
+            {
+              "name": "ColorDuo-1.1.3-dualsim.1-debug.apk",
+              "size": 40444777,
+              "sha256": "a2b173df2d062f23cbd44c3f00b970299cf99e1eb51c2e85aa55915ada308600",
+              "platform": "android",
+              "arch": "universal",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/colorduo-dualsim--v1.1.3-dualsim.1/ColorDuo-1.1.3-dualsim.1-debug.apk",
+              "kind": "test-package"
+            }
+          ]
+        }
+      ]
     },
     "sesame-m-cloudlight": {
       "latestVersion": null,
