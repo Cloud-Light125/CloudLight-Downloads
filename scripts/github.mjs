@@ -18,10 +18,14 @@ export async function hashFile(file) {const hash=createHash('sha256');let size=0
 export class GitHub {
   constructor(token, {fetcher=fetch,sleep=pause,random=Math.random,now=Date.now}={}) {
     Object.assign(this,{token,fetcher,sleep,random,now});
+    this.cooldowns=new Map();
   }
   async request(url,{method='GET',body,accept='application/vnd.github+json',size,authenticated=true,timeout=120000,stage='GitHub API'}={}) {
     const u=new URL(url.startsWith('/')?'https://api.github.com'+url:url);
     if (!['api.github.com','uploads.github.com'].includes(u.hostname) || u.protocol!=='https:') throw new Error('untrusted authenticated API URL');
+    const credentialScope=Boolean(authenticated&&this.token);
+    const cooldown=this.cooldowns.get(credentialScope);
+    if(cooldown?.until>this.now())throw cooldown.error;
     for(let attempt=0;;attempt++) {
       try {
         const headers={Accept:accept,'X-GitHub-Api-Version':'2022-11-28','User-Agent':'CloudLight-Downloads'};
@@ -41,13 +45,15 @@ export class GitHub {
         const api=e instanceof ApiError;
         const transient=api?e.kind.endsWith('RATE_LIMIT')||e.kind==='SERVER_ERROR':e instanceof TypeError||['AbortError','TimeoutError'].includes(e.name);
         if(!api&&transient) e.kind=['AbortError','TimeoutError'].includes(e.name)||/TIMEOUT/.test(e.cause?.code??'')?'TIMEOUT':'NETWORK';
-        if(method!=='GET'||!transient||attempt>=2)throw e;
         const retryAfter=e.retryAfter==null?0:/^\d+$/.test(e.retryAfter)?Number(e.retryAfter)*1000:Date.parse(e.retryAfter)-this.now();
         const reset=e.reset?Number(e.reset)*1000-this.now():0;
         const delay=Math.max(Number.isFinite(retryAfter)?retryAfter:0,Number.isFinite(reset)?reset:0,
           (e.kind?.endsWith('RATE_LIMIT')?60000:1000)*2**attempt)+Math.floor(this.random()*1000);
         // A long reset is deferred to the next run. Never retry earlier than GitHub requests.
-        if(delay>180000)throw e;
+        if(method!=='GET'||!transient||attempt>=2||delay>180000){
+          if(e.kind?.endsWith('RATE_LIMIT'))this.cooldowns.set(credentialScope,{until:this.now()+delay,error:e});
+          throw e;
+        }
         await this.sleep(delay);
       }
     }

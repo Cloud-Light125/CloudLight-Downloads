@@ -37,6 +37,8 @@ test('permissions, 404 and rate resets outside the retry budget make one request
   const client=new GitHub(null,{now:()=>now,sleep:async()=>assert.fail('unexpected retry'),
    fetcher:async()=>{calls++;return new Response('{}',{status,headers});}});
   await assert.rejects(client.json('/repos/x/y/releases'),e=>e.status===status&&e.kind===kind);
+  if(kind==='PRIMARY_RATE_LIMIT')
+   await assert.rejects(client.json('/repos/x/z/releases'),e=>e.kind===kind);
   assert.equal(calls,1);
  }
 });
