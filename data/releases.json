@@ -189,20 +189,20 @@
           "publishedAt": "2026-12-14T09:55:55.469Z",
           "assets": [
             {
-              "name": "Codex-Bridge-NAS-2026.12.14-linux-amd64.zip",
-              "size": 9255018,
-              "sha256": "b00eb5bfbee5f5810eb07db6f7bb17d67fd588f8f2c006802cf6534f095fd35a",
-              "platform": "linux",
-              "arch": "x64",
-              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-codex-bridge--v2026.12.14/Codex-Bridge-NAS-2026.12.14-linux-amd64.zip"
-            },
-            {
               "name": "Codex-Bridge-0.1.3.apk",
               "size": 41521,
               "sha256": "7f36f2dbae7a3cf4ff1b0193024e83c57ec14745fb234220706de01b5ec2fcc0",
               "platform": "android",
               "arch": "universal",
               "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-codex-bridge--v2026.12.14/Codex-Bridge-0.1.3.apk"
+            },
+            {
+              "name": "Codex-Bridge-NAS-2026.12.14-linux-amd64.zip",
+              "size": 9255018,
+              "sha256": "b00eb5bfbee5f5810eb07db6f7bb17d67fd588f8f2c006802cf6534f095fd35a",
+              "platform": "linux",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-codex-bridge--v2026.12.14/Codex-Bridge-NAS-2026.12.14-linux-amd64.zip"
             }
           ]
         },
