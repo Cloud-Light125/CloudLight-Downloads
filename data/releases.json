@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-02T05:26:32.933Z",
+  "generatedAt": "2026-12-14T09:56:32.595Z",
   "projects": {
     "cloudlight-wechat": {
       "latestVersion": "2026.906.4",
@@ -177,8 +177,35 @@
       ]
     },
     "cloudlight-codex-bridge": {
-      "latestVersion": "1.3.6",
+      "latestVersion": "2026.12.14",
       "releases": [
+        {
+          "version": "2026.12.14",
+          "sourceTag": "v2026.12.14",
+          "tag": "cloudlight-codex-bridge--v2026.12.14",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:55:55.469Z",
+          "assets": [
+            {
+              "name": "Codex-Bridge-NAS-2026.12.14-linux-amd64.zip",
+              "size": 9255018,
+              "sha256": "b00eb5bfbee5f5810eb07db6f7bb17d67fd588f8f2c006802cf6534f095fd35a",
+              "platform": "linux",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-codex-bridge--v2026.12.14/Codex-Bridge-NAS-2026.12.14-linux-amd64.zip"
+            },
+            {
+              "name": "Codex-Bridge-0.1.3.apk",
+              "size": 41521,
+              "sha256": "7f36f2dbae7a3cf4ff1b0193024e83c57ec14745fb234220706de01b5ec2fcc0",
+              "platform": "android",
+              "arch": "universal",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-codex-bridge--v2026.12.14/Codex-Bridge-0.1.3.apk"
+            }
+          ]
+        },
         {
           "version": "1.3.6",
           "sourceTag": "v1.3.6",
@@ -648,6 +675,150 @@
     "sesame-m-cloudlight": {
       "latestVersion": null,
       "releases": []
+    },
+    "codex-remote-doctor": {
+      "latestVersion": "1.0.0",
+      "releases": [
+        {
+          "version": "1.0.0",
+          "sourceTag": "v1.0.0",
+          "tag": "codex-remote-doctor--v1.0.0",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:52:13.311Z",
+          "assets": [
+            {
+              "name": "CodexRemoteDoctor-1.0.0-win-x64.zip",
+              "size": 128176,
+              "sha256": "6e6e2d7d4e4a63ce48d707941bb4af276b429f8bf3e582929982efedc36d5091",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/codex-remote-doctor--v1.0.0/CodexRemoteDoctor-1.0.0-win-x64.zip"
+            }
+          ]
+        }
+      ]
+    },
+    "winpkfilter-cleanup": {
+      "latestVersion": "2026.12.14",
+      "releases": [
+        {
+          "version": "2026.12.14",
+          "sourceTag": "v2026.12.14",
+          "tag": "winpkfilter-cleanup--v2026.12.14",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:52:45.474Z",
+          "assets": [
+            {
+              "name": "WinpkFilter-Cleanup-2026.12.14-win-x64.zip",
+              "size": 2221,
+              "sha256": "bae7038c8387b6c405039a3c05f9510ba15cafe672010f593ef965b804f12285",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/winpkfilter-cleanup--v2026.12.14/WinpkFilter-Cleanup-2026.12.14-win-x64.zip"
+            }
+          ]
+        }
+      ]
+    },
+    "cloudlight-ysu-net": {
+      "latestVersion": "1.2",
+      "releases": [
+        {
+          "version": "1.2",
+          "sourceTag": "v1.2",
+          "tag": "cloudlight-ysu-net--v1.2",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:52:58.360Z",
+          "assets": [
+            {
+              "name": "CloudLight-YSU-Net-1.2-Windows-Python.zip",
+              "size": 33901,
+              "sha256": "75bd98e31dac4329dd7f9f4caaeaabb1ccdd4030fd99d0e4fe70678fdcb5a7b3",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-ysu-net--v1.2/CloudLight-YSU-Net-1.2-Windows-Python.zip"
+            }
+          ]
+        }
+      ]
+    },
+    "cloudlight-chat-archive": {
+      "latestVersion": "0.1.0",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "sourceTag": "v0.1.0",
+          "tag": "cloudlight-chat-archive--v0.1.0",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:53:04.720Z",
+          "assets": [
+            {
+              "name": "CloudLight-Chat-Archive-0.1.0-win-x64-portable.zip",
+              "size": 9924426,
+              "sha256": "792d0c7354cef43429f5a917b59fb6221063ab28b92b2bb9e3ec32855cb6b50e",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-chat-archive--v0.1.0/CloudLight-Chat-Archive-0.1.0-win-x64-portable.zip"
+            }
+          ]
+        }
+      ]
+    },
+    "cloudlight-oppo-backup": {
+      "latestVersion": "0.2.9",
+      "releases": [
+        {
+          "version": "0.2.9",
+          "sourceTag": "v0.2.9",
+          "tag": "cloudlight-oppo-backup--v0.2.9",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:54:04.616Z",
+          "assets": [
+            {
+              "name": "CloudLight-OPPOBackup-0.2.9-win-x64-portable.zip",
+              "size": 73005742,
+              "sha256": "9454979fc075e882079ad54d2ed44d6eb8a6f3e1601d9ed31bbbc46bab4347dc",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/cloudlight-oppo-backup--v0.2.9/CloudLight-OPPOBackup-0.2.9-win-x64-portable.zip"
+            }
+          ]
+        }
+      ]
+    },
+    "shared-ledger-archive": {
+      "latestVersion": "0.7.0",
+      "releases": [
+        {
+          "version": "0.7.0",
+          "sourceTag": "v0.7.0",
+          "tag": "shared-ledger-archive--v0.7.0",
+          "channel": "beta",
+          "sourcePrerelease": true,
+          "prerelease": true,
+          "publishedAt": "2026-12-14T09:52:54.053Z",
+          "assets": [
+            {
+              "name": "Shared-Ledger-0.7.0-HTML.zip",
+              "size": 83648,
+              "sha256": "088de7fbada961736f394680e0576e50861daba43d27011d041f2665c0b66f06",
+              "platform": "windows",
+              "arch": "x64",
+              "downloadUrl": "https://github.com/Cloud-Light125/CloudLight-Downloads/releases/download/shared-ledger-archive--v0.7.0/Shared-Ledger-0.7.0-HTML.zip"
+            }
+          ]
+        }
+      ]
     }
   }
 }
